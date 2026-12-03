@@ -1,5 +1,6 @@
 venv/
-models/
+# trained checkpoints at the repo root only (not src/models/, which holds the training code)
+/models/
 data/raw/
 data/synthetic/
 data/processed/

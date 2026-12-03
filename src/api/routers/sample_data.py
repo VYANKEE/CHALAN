@@ -1,9 +1,8 @@
 """
-GET /sample-data - "Download sample data" button ke liye (Core UX requirement
-#2, project-plan.md). Ek zip banake serve karta hai jisme data/samples/ ke
-saare files hon - chhota curated set (CORD test images + synthetic Phase 5
-images). Bundle khud Phase 9 me build hoga; abhi endpoint kaam karta hai aur
-clean 404 deta hai agar bundle abhi nahi bana.
+GET /sample-data -- backs the "Download sample data" button. Builds and
+serves a zip of everything in data/samples/ (a small curated set of CORD test
+images and synthetic invoice images). The bundle itself is not built yet;
+the endpoint works and returns a clean 404 until it exists.
 """
 import io
 import os

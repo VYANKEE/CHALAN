@@ -1,9 +1,9 @@
 import { STP_CONFIDENCE_THRESHOLD } from "./types";
 
-// Phase 6 (results-log.md) ke STP threshold table se seedha liya gaya
-// framing: >=90% confidence wale fields auto-approve honeyogya hain
-// (85.7% STP rate, 2.52% error rate uss table me), baaki review ke liye
-// flag hote hain. Yahi 3-bucket split UI me bhi dikhta hai.
+// Framing taken directly from the STP threshold table in the calibration
+// analysis: fields with >=90% confidence can be auto-approved (85.7% STP rate,
+// 2.52% error rate in that table); the rest are flagged for review. The UI
+// shows the same 3-bucket split.
 export type ConfidenceTier = "auto" | "review" | "low";
 
 export function confidenceTier(confidence: number): ConfidenceTier {

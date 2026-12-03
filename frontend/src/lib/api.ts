@@ -1,8 +1,8 @@
 import type { Job, UploadResponse } from "./types";
 
-// Dev me Vite proxy "/api" -> localhost:8000 forward karta hai (vite.config.ts
-// dekho) - CORS ka jhanjhat nahi. Production build me VITE_API_BASE_URL env
-// var se real backend URL set hoga (Phase 11, deployment ke time).
+// In dev, the Vite proxy forwards "/api" -> localhost:8000 (see vite.config.ts),
+// so there is no CORS hassle. In a production build, the VITE_API_BASE_URL env
+// var sets the real backend URL.
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 export async function uploadInvoices(files: File[]): Promise<UploadResponse> {
@@ -66,8 +66,8 @@ export async function submitReview(
   return res.json();
 }
 
-// Websocket URL API_BASE se derive karta hai (http -> ws, https -> wss)
-// taaki dev proxy aur production dono me sahi se kaam kare.
+// Derives the websocket URL from API_BASE (http -> ws, https -> wss) so it works
+// with both the dev proxy and production.
 export function jobsWebSocketUrl(): string {
   if (import.meta.env.VITE_API_BASE_URL) {
     const base = new URL(import.meta.env.VITE_API_BASE_URL, window.location.href);

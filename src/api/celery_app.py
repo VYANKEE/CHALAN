@@ -1,9 +1,9 @@
 """
-Celery app - broker aur result backend dono Redis (ek hi service, simplest
-setup, alag broker/backend chahiye hi nahi is scale ke liye). Worker alag
-process me chalta hai (`celery -A src.api.celery_app worker`) taaki model
-inference API request thread ko block na kare - upload turant job_id return
-kar sake, actual processing background me ho.
+Celery app -- Redis serves as both broker and result backend (one service,
+the simplest setup; separate broker/backend services are unnecessary at this
+scale). The worker runs in a separate process (`celery -A src.api.celery_app
+worker`) so model inference never blocks the API request thread: upload
+returns a job_id immediately and processing happens in the background.
 """
 from celery import Celery
 

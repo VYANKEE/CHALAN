@@ -1,6 +1,6 @@
 """
-Quick sanity check - 10 sample images pe OCR chala ke dekhte hain average
-kitna kharab/achha hai, poori baseline banane se pehle.
+Quick sanity check -- runs OCR on 10 sample images to see how good or bad it
+is on average, before building the full baseline.
 """
 import glob
 import numpy as np

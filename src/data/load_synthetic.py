@@ -1,14 +1,13 @@
 """
-Phase 5 - Synthetic Indian invoices ko load_cord.load_split() jaisa hi
-dict format ({id, words, bboxes, ner_tags, image_path}) me dena, taaki
-training code CORD aur synthetic dono examples ko seedha mix kar sake.
+Loads the synthetic Indian invoices in the same dict format as
+load_cord.load_split() ({id, words, bboxes, ner_tags, image_path}), so the
+training code can mix CORD and synthetic examples directly.
 
-KYUN alag file (load_cord.py me hi nahi daala): synthetic data ka source
-format already normalize-ready hai (generate_synthetic.py ne khud hi
-JSON me words/bboxes/ner_tags/image_size save kiya - CORD ke quad-based
-raw format jaisa parsing yahan nahi chahiye). Alag rakhna dono loaders ko
-simple rakhta hai - CORD ka XML/quad parsing logic synthetic ke saath
-mix nahi hota.
+WHY a separate file (not inside load_cord.py): the synthetic source format is
+already normalized (generate_synthetic.py saves words/bboxes/ner_tags/
+image_size as JSON itself), so none of CORD's quad-based raw-format parsing
+is needed. Keeping them separate keeps both loaders simple and keeps CORD's
+quad parsing out of the synthetic path.
 """
 import json
 from pathlib import Path
@@ -17,7 +16,7 @@ SYNTH_DIR = Path("data/synthetic")
 
 
 def normalize_bbox(bbox, size):
-    # load_cord.py jaisa hi: LayoutLM 0-1000 scale chahta hai.
+    # Same as load_cord.py: LayoutLM expects a 0-1000 scale.
     w, h = size
     x0, y0, x1, y1 = bbox
     return [
@@ -60,9 +59,9 @@ if __name__ == "__main__":
         if examples:
             ex = examples[0]
             print("  id:", ex["id"])
-            print("  words (pehle 10):", ex["words"][:10])
-            print("  bboxes (pehle 2, normalized 0-1000):", ex["bboxes"][:2])
-            print("  ner_tags (pehle 10):", ex["ner_tags"][:10])
+            print("  words (first 10):", ex["words"][:10])
+            print("  bboxes (first 2, normalized 0-1000):", ex["bboxes"][:2])
+            print("  ner_tags (first 10):", ex["ner_tags"][:10])
 
     from collections import Counter
     train = load_split("train")

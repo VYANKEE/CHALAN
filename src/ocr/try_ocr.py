@@ -1,8 +1,8 @@
 """
-Phase 0 - OCR trial, take 6.
-Fix: hardcoded threshold (190) galat tha kyunki har receipt ki lighting alag
-hoti hai. Ab Otsu's method use karenge - image ke apne pixel histogram se
-khud best threshold nikalta hai (paper vs text ka natural split).
+OCR trial (sixth iteration).
+Fix: the hardcoded threshold (190) was wrong because lighting differs per
+receipt. Otsu's method is used instead: it derives the best threshold from
+the image's own pixel histogram (the natural paper-vs-text split).
 """
 import numpy as np
 import pytesseract
@@ -67,7 +67,7 @@ upscaled = cropped.resize((w * 3, h * 3), Image.LANCZOS)
 up_arr = np.array(upscaled)
 
 t = otsu_threshold(up_arr)
-print(f"Otsu ne ye threshold nikala: {t}")
+print(f"Otsu threshold: {t}")
 binary = np.where(up_arr < t, 0, 255).astype(np.uint8)
 final = Image.fromarray(binary, mode="L")
 final.save("data/raw/cord_samples/receipt_00000_final.png")
@@ -78,7 +78,7 @@ for psm in [6, 4]:
     data = pytesseract.image_to_data(final, config=f"--psm {psm}", output_type=pytesseract.Output.DICT)
     words = [t2.strip() for t2 in data["text"] if t2.strip()]
     print(f"\n--psm {psm}: {len(words)} words")
-    print("Pehle 30:", words[:30])
+    print("First 30:", words[:30])
 
 import sys
 sys.path.insert(0, "src/data")

@@ -1,14 +1,13 @@
 """
-Sanity check (Phase 4, pre-flight): kya max_length=256 sach me kaafi hai?
+Pre-flight sanity check: is max_length=256 really enough?
 
-KYUN ye zaroori hai: humne max_length 512 se 256 kiya tha (VRAM bachane ke
-liye), based on WORD counts (max 135 train me). Lekin model asli me
-sub-word BPE TOKENS dekhta hai, jo words se zyada hote hain (ek word
-multiple tokens me toot sakta hai, jaise "GSTIN123456" ya lambe naam).
-Agar kisi receipt ke actual tokens 256 se zyada nikle, wahan TRUNCATION
-hoga - aur agar TOTAL jaisa important field receipt ke aakhir me hai,
-wo silently training data se gayab ho sakta hai. Isliye training se
-PEHLE ye check karna zaroori hai, guess nahi karna.
+WHY: max_length was reduced from 512 to 256 (to save VRAM) based on WORD
+counts (max 135 in train). But the model actually sees sub-word BPE TOKENS,
+which outnumber words (one word can split into several tokens, e.g.
+"GSTIN123456" or long names). If a receipt's token count exceeds 256, it is
+TRUNCATED -- and an important field such as TOTAL near the end of a receipt
+could silently disappear from the training data. So this is checked BEFORE
+training instead of guessed.
 """
 import sys
 from transformers import LayoutLMv3TokenizerFast
@@ -31,7 +30,7 @@ for split in ["train", "dev", "test"]:
     lengths.sort()
     n = len(lengths)
     print(f"{split}: n={n} min={lengths[0]} p50={lengths[n//2]} p95={lengths[int(n*0.95)-1]} "
-          f"max={lengths[-1]} | 256 se zyada (truncate honge): {truncated_count}")
+          f"max={lengths[-1]} | over 256 (would be truncated): {truncated_count}")
 
-print("\nAgar 'truncate honge' 0 hai har split me -> max_length=256 SAFE hai, koi data loss nahi.")
-print("Agar 0 se zyada hai -> un examples ke kuch words (potentially TOTAL field bhi) training me nahi aayenge.")
+print("\nIf 'would be truncated' is 0 for every split -> max_length=256 is SAFE, no data loss.")
+print("If it is above 0 -> some words in those examples (potentially the TOTAL field) never reach training.")

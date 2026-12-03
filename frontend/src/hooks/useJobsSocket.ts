@@ -13,11 +13,10 @@ interface StatusUpdateMessage {
 }
 
 /**
- * Live job list - Core UX requirement #1 (project-plan.md): "Status delivery
- * via websocket (preferred) or polling fallback." Websocket se live push
- * milta hai (status_bus.py ka Redis pub/sub bridge); connection drop ho jaaye
- * to 4s polling fallback pe switch ho jaata hai - demo kabhi "stuck" nahi
- * dikhta, chahe websocket na chale.
+ * Live job list: status is delivered via websocket, with a polling fallback.
+ * The websocket gives live pushes (via status_bus.py's Redis pub/sub bridge);
+ * if the connection drops, it switches to 4s polling, so the demo never looks
+ * "stuck" even when the websocket is unavailable.
  */
 export function useJobsSocket() {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -31,8 +30,8 @@ export function useJobsSocket() {
       const fresh = await listJobs();
       setJobs(fresh);
     } catch {
-      // network blip - agla poll/refresh try karega, UI me purana data hi
-      // dikhta rehta hai (crash nahi hota)
+      // network blip - the next poll/refresh will retry; the UI keeps showing
+      // the previous data (no crash)
     } finally {
       setLoading(false);
     }

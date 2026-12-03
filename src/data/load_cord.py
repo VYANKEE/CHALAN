@@ -1,20 +1,20 @@
 """
-Apna khud ka CORD loader - HF ke flaky loading script pe depend nahi karta.
-Ab data/raw/CORD/{train,dev,test}/{image,json} me local files hain (already
-download ho chuki), isliye seedha unhi ko parse karenge.
+Custom CORD loader that does not depend on Hugging Face's flaky loading
+script. The data is already downloaded to data/raw/CORD/{train,dev,test}/
+{image,json}, so those local files are parsed directly.
 
-Format samajhna zaroori hai: har receipt ke json me "valid_line" hoti hai -
-ek list jisme har item ek "line" hai (jaise ek receipt row), jisme:
-  - "words": us line ke words, har word ka apna quad (4-corner bounding box)
-  - "category": us poori line ka label (jaise "menu.nm" = item name,
-    "total.total_price" = total amount, "other" = kuch important nahi)
+Format: each receipt's json has a "valid_line" list, where each item is a
+"line" (e.g. one receipt row) with:
+  - "words": the words on that line, each with its own quad (4-corner box)
+  - "category": the label for the whole line (e.g. "menu.nm" = item name,
+    "total.total_price" = total amount, "other" = nothing important)
 
-Hum har WORD ko token banate hain, BIO tagging scheme use karke:
-  - "other" category ke words -> label "O" (Outside, kuch nahi)
-  - kisi field ke pehle word -> "B-<FIELD>" (Beginning)
-  - usi field ke baad wale words -> "I-<FIELD>" (Inside, continuation)
-Ye BIO scheme hi hai jisse model per-word predict karke fields reconstruct
-karta hai - LayoutLMv3 isi format me train hota hai.
+Every WORD becomes a token, labelled with the BIO tagging scheme:
+  - words in the "other" category -> "O" (Outside)
+  - the first word of a field -> "B-<FIELD>" (Beginning)
+  - the following words of the same field -> "I-<FIELD>" (Inside)
+The model predicts a tag per word and fields are rebuilt from these BIO
+tags -- the format LayoutLMv3 token classification is trained on.
 """
 import json
 import os
@@ -45,9 +45,9 @@ LABELS = [
     "I-TOTAL.TOTAL_PRICE", "I-TOTAL.TOTAL_ETC", "I-TOTAL.CASHPRICE",
     "I-TOTAL.CHANGEPRICE", "I-TOTAL.CREDITCARDPRICE", "I-TOTAL.EMONEYPRICE",
     "I-TOTAL.MENUTYPE_CNT", "I-TOTAL.MENUQTY_CNT",
-    # --- Phase 5: synthetic Indian invoices ke naye fields (CORD me nahi the) ---
-    # Purane 61 labels ke BAAD appended (beech me nahi) - taaki unki id same
-    # rahe aur trained classifier head ke pehle 61 output dims ka meaning na badle.
+    # --- New fields from the synthetic Indian invoices (not present in CORD) ---
+    # Appended AFTER the original 61 labels (not in between) so their ids stay
+    # the same and the trained classifier head's first 61 output dims keep their meaning.
     "B-HEADER.VENDOR", "B-HEADER.GSTIN", "B-HEADER.INVOICENO",
     "B-HEADER.INVOICEDATE", "B-MENU.HSN", "B-SUB_TOTAL.CGST_PRICE",
     "B-SUB_TOTAL.SGST_PRICE",
@@ -68,7 +68,7 @@ def quad_to_box(quad):
 
 
 def normalize_bbox(bbox, size):
-    # LayoutLM 0-1000 scale me bboxes chahta hai (image size se independent)
+    # LayoutLM expects bboxes on a 0-1000 scale (independent of image size)
     w, h = size
     return [
         int(1000 * bbox[0] / w), int(1000 * bbox[1] / h),
@@ -77,7 +77,7 @@ def normalize_bbox(bbox, size):
 
 
 def load_split(split):
-    """split: 'train', 'dev', ya 'test'. Ek list of dict records deta hai."""
+    """split: 'train', 'dev' or 'test'. Returns a list of dict records."""
     json_dir = RAW_DIR / split / "json"
     image_dir = RAW_DIR / split / "image"
     examples = []
@@ -127,19 +127,19 @@ if __name__ == "__main__":
     print(f"dev:   {len(dev)} examples")
     print(f"test:  {len(test)} examples")
 
-    print("\n=== Pehla training example ===")
+    print("\n=== First training example ===")
     ex = train[0]
     print("id:", ex["id"])
-    print("words (pehle 15):", ex["words"][:15])
-    print("bboxes (pehle 3):", ex["bboxes"][:3])
-    print("ner_tags (pehle 15):", ex["ner_tags"][:15])
-    print("total words is example me:", len(ex["words"]))
+    print("words (first 15):", ex["words"][:15])
+    print("bboxes (first 3):", ex["bboxes"][:3])
+    print("ner_tags (first 15):", ex["ner_tags"][:15])
+    print("total words in this example:", len(ex["words"]))
 
-    # label distribution - dekhte hain kaunse fields zyada/kam aate hain
+    # label distribution - which fields appear more or less often
     from collections import Counter
     all_tags = Counter()
     for ex in train:
         all_tags.update(ex["ner_tags"])
-    print("\n=== Top 10 labels (train set me, count ke hisaab se) ===")
+    print("\n=== Top 10 labels (train set, by count) ===")
     for label, count in all_tags.most_common(10):
         print(f"  {label}: {count}")

@@ -1,7 +1,7 @@
 """
-Job table - ek row per uploaded file. status: queued -> processing ->
-done/failed. `result` JSON me extracted fields + per-field confidence store
-hota hai (DONE hone ke baad), `error` text FAILED hone par.
+Job table -- one row per uploaded file. status: queued -> processing ->
+done/failed. `result` stores the extracted fields + per-field confidence as
+JSON (once DONE); `error` holds the message when FAILED.
 """
 import enum
 import uuid

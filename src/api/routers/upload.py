@@ -1,11 +1,10 @@
 """
-POST /upload - single AUR bulk dono isi ek endpoint se (List[UploadFile]) -
-alag single/bulk mode nahi (explicit user requirement, project-plan.md Core
-UX requirement #1). Har file ke liye: disk pe save karo, Job row create karo
-(status=queued), Celery task enqueue karo, turant job_id return karo -
-processing background me hoga, upload request block nahi hoti. Ek file
-1 route → per-file independent status (frontend har row apne aap update
-karega, ek dusre ka wait nahi karta).
+POST /upload -- single AND bulk uploads through this one endpoint
+(List[UploadFile]), with no separate single/bulk mode. For each file: save it
+to disk, create a Job row (status=queued), enqueue a Celery task and return
+the job_id immediately. Processing happens in the background, so the upload
+request never blocks. One file = one job with its own independent status
+(the frontend updates each row on its own, without waiting on others).
 """
 import os
 import uuid
@@ -59,10 +58,10 @@ async def upload_invoices(files: list[UploadFile] = File(...), db: Session = Dep
         db.commit()
         db.refresh(job)
 
-        process_invoice.delay(job.id)  # background me enqueue - yahan block nahi hota
-        db.refresh(job)  # task ne (Celery eager mode ya already-fast worker) status badla ho
-        # to response me sabse current state dikhe - real async deployment me ye harmless
-        # hai (abhi tak kuch nahi badla, "queued" hi dikhega, jo sahi bhi hai).
+        process_invoice.delay(job.id)  # enqueued in the background - does not block here
+        db.refresh(job)  # in case the task already changed the status (Celery eager mode or a
+        # very fast worker), so the response shows the latest state. In a real async deployment
+        # this is harmless (nothing has changed yet, so it correctly shows "queued").
         jobs.append(job)
 
     return UploadResponse(jobs=[JobOut.model_validate(j) for j in jobs])

@@ -1,13 +1,12 @@
 """
-Phase 5 - Synthetic Indian invoices ka "data" hissa: item catalog, vendor
-naam, GSTIN/HSN generators. Koi image/rendering logic yahan nahi - sirf
-random-but-realistic values banate hain.
+Data side of the synthetic Indian invoices: item catalog, vendor names and
+GSTIN/HSN generators. No image/rendering logic here -- only random but
+realistic values.
 
-KYUN Faker nahi use kiya (jabki master plan me likha tha): Faker ka en_IN
-locale generic filler deta hai (random company names), asli Indian retail
-items/HSN codes nahi jaanta. Hand-written catalog zyada control deta hai
-aur ek extra dependency (Faker install + verify) bhi nahi chahiye - "avoid
-over-engineering" wale principle se yahi better choice hai.
+WHY not Faker: Faker's en_IN locale gives generic filler (random company
+names) and knows nothing about real Indian retail items or HSN codes. A
+hand-written catalog gives more control and avoids an extra dependency, in
+line with the project's "avoid over-engineering" principle.
 """
 import random
 import string
@@ -130,9 +129,9 @@ def random_gstin(rng):
     """
     Real GSTIN format: 2-digit state code + 10-char PAN-style
     (5 letters + 4 digits + 1 letter) + 1 entity code + 'Z' + 1 checksum.
-    Hum sirf VISUALLY-realistic format bana rahe hain (extraction task ke
-    liye) - asli checksum algorithm implement nahi kar rahe, wo tax-filing
-    ke liye zaroori hota, humare OCR/extraction demo ke liye nahi.
+    Only a VISUALLY realistic format is produced (for the extraction task);
+    the real checksum algorithm is not implemented, since it matters for tax
+    filing, not for this OCR/extraction demo.
     """
     state_code = rng.choice(list(STATE_GST_CODES.values()))
     letters5 = "".join(rng.choices(string.ascii_uppercase, k=5))
@@ -173,15 +172,14 @@ def random_restaurant_items(rng, n_min=2, n_max=6):
     return rng.sample(RESTAURANT_ITEM_CATALOG, k=n)
 
 
-# --- Phase 5.2: more Indian business types (user ne explicitly maanga -
-# "restaurant medical agriculture electronic shoes grocery real world jo
-# bhi hote hai") - ek hi retail/restaurant se aage badhke asli India ke
-# common shop types cover karte hain. Har type ki apni item list + apna
-# vendor-naming pattern hai (naming conventions alag-alag hote hain asli
-# duniya mein - verified via web search, e.g. agri stores "X Krishi
-# Kendra" / "X Krishi Seva Kendra" pattern - real IndiaMART listings match
-# this exactly). HSN codes chapter-level realistic hain (pharma=30,
-# fertilizer/pesticide=31/38, footwear=64, electronics=85). ---
+# --- Phase 5.2: more Indian business types (restaurant, medical,
+# agriculture, electronics, footwear, grocery), going beyond a single
+# retail/restaurant mix to cover common real-world Indian shop types. Each
+# type has its own item list and vendor-naming pattern (naming conventions
+# differ in the real world -- verified via web search, e.g. agri stores
+# follow the "X Krishi Kendra" / "X Krishi Seva Kendra" pattern, matching
+# real IndiaMART listings). HSN codes are realistic at chapter level
+# (pharma=30, fertilizer/pesticide=31/38, footwear=64, electronics=85). ---
 
 # Medical / pharmacy
 MEDICAL_ITEM_CATALOG = [

@@ -1,6 +1,6 @@
 """
-Phase 1 - Evaluation harness. Model se PEHLE ye - taaki har baseline/model
-ka same "ruler" se measurement ho, warna comparison meaningless hoga.
+Evaluation harness, built BEFORE any model so every baseline and model is
+measured with the same "ruler" (otherwise comparisons would be meaningless).
 """
 import re
 from collections import defaultdict
@@ -21,7 +21,7 @@ def normalized_match(pred, true):
 
 
 def levenshtein(a, b):
-    """Edit distance: kitne character-level changes chahiye a ko b banane ke liye."""
+    """Edit distance: the number of character-level edits needed to turn a into b."""
     if len(a) < len(b):
         a, b = b, a
     if len(b) == 0:
@@ -40,9 +40,9 @@ def levenshtein(a, b):
 
 
 def anls_score(pred, true, threshold=0.5):
-    """Average Normalized Levenshtein Similarity - chhoti OCR mistakes ko
-    partial credit deta hai; agar bahut galat hai (threshold se zyada door)
-    to 0 milta hai, warna 1 - (edit_distance / max_length)."""
+    """Average Normalized Levenshtein Similarity -- gives partial credit for
+    small OCR mistakes; if a prediction is too far off (beyond the threshold)
+    it scores 0, otherwise 1 - (edit_distance / max_length)."""
     pred_n, true_n = normalize_text(pred), normalize_text(true)
     if len(true_n) == 0 and len(pred_n) == 0:
         return 1.0
@@ -54,9 +54,9 @@ def anls_score(pred, true, threshold=0.5):
 
 
 def bio_tags_to_fields(words, tags):
-    """BIO tags (B-MENU.NM, I-MENU.NM, O) se actual field values banata hai.
-    Ek field type (jaise MENU.NM) receipt me kai baar aa sakta hai (har
-    item ke liye) - isliye list of values return karte hain per field."""
+    """Builds actual field values from BIO tags (B-MENU.NM, I-MENU.NM, O).
+    A field type (e.g. MENU.NM) can appear many times on a receipt (once per
+    item), so a list of values is returned per field."""
     fields = defaultdict(list)
     current_field, current_words = None, []
 

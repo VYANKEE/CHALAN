@@ -1,22 +1,21 @@
 """
-Phase 5 - Synthetic Indian invoice generator.
+Synthetic Indian invoice generator.
 
-KYA: PIL se seedhe invoice images banate hain (randomized layout/data),
-aur usi waqt EXACT ground truth (words + pixel bboxes + BIO labels) bhi
-nikal lete hain - kyunki hum khud text draw kar rahe hain, humein pata
-hai har word kahan hai (CORD jaisa manual annotation ki zaroorat nahi).
+WHAT: draws invoice images directly with PIL (randomized layout and data) and
+captures EXACT ground truth at the same time (words + pixel bboxes + BIO
+labels). Because the text is drawn programmatically, every word's position
+is known, so no manual annotation (as in CORD) is needed.
 
-KYUN naye labels: original CORD dataset me "vendor name", "GSTIN",
-"invoice number", "date" - ye fields hain hi nahi (sirf MENU/SUB_TOTAL/
-TOTAL cover hote hain). Lekin project ka Problem statement explicitly
-"vendor, GSTIN, invoice number, date" maangta hai - ye asli gap hai jo
-sirf synthetic data se fill ho sakta hai. Naye labels EXISTING 61 ke
-BAAD append kiye hain (beech me insert nahi) - taaki purane 61 labels
-ki id same rahe, aur trained classifier ke pehle 61 output dimensions
-ka meaning na badle jab hum classifier ko 61->75 classes tak extend
-karke continue-train karein.
+WHY new labels: the original CORD dataset has no "vendor name", "GSTIN",
+"invoice number" or "date" fields (it covers only MENU / SUB_TOTAL / TOTAL),
+yet the project's problem statement explicitly needs them. That gap can
+only be filled with synthetic data. The new labels are appended AFTER the
+EXISTING 61 (not inserted in between), so the old 61 labels keep their ids
+and the trained classifier's first 61 output dimensions keep their meaning
+when the classifier is extended from 61 to 75 classes and training
+continues.
 
-7 naye field types (14 labels with B-/I-):
+7 new field types (14 labels with B-/I-):
   HEADER.VENDOR, HEADER.GSTIN, HEADER.INVOICENO, HEADER.INVOICEDATE,
   MENU.HSN, SUB_TOTAL.CGST_PRICE, SUB_TOTAL.SGST_PRICE
 
@@ -29,9 +28,9 @@ results-log.md). Nothing about the label scheme changed - a restaurant
 invoice uses the exact same 75 BIO labels, just different vendor names,
 items, and occasional bulk quantities (e.g. 29 rotis).
 
-Phase 5.2 (more business types + currency): user explicitly asked for
-more real-world Indian shop categories, not just restaurant - "medical
-agriculture electronic shoes grocery jo bhi hote hai". business_type is
+Phase 5.2 (more business types + currency): extended beyond restaurants to
+the wider range of real Indian shop categories (medical, agriculture,
+electronics, footwear, grocery and more). business_type is
 now a weighted choice across 7 types (general_retail, grocery, restaurant,
 medical, electronics, agriculture, footwear), each with its own item
 catalog + vendor-naming convention from synthetic_catalog.py.
@@ -71,14 +70,13 @@ from synthetic_catalog import (
     random_cosmetics_items, random_cosmetics_vendor_name,
 )
 
-# Weighted business-type mix - grocery/kirana aur general retail sabse
-# common hain real India mein, isliye unko zyada weight diya hai; footwear
-# sabse kam common single-item-type shop hai isliye sabse kam weight.
-# Phase 5.3: apparel (jeans/shirt/t-shirt/trouser/shorts/innerwear) aur
-# cosmetics/perfume add kiye - user ne explicitly maanga ki koi bhi real
-# Indian bill type aaye, model "hang" (confused/garbage output) nahi hona
-# chahiye. 9 types ab cover karte hain almost every common Indian retail
-# bill category.
+# Weighted business-type mix: grocery/kirana and general retail are the most
+# common in India, so they get the most weight; footwear is the least common
+# single-category shop, so it gets the least.
+# Phase 5.3: added apparel (jeans/shirt/t-shirt/trouser/shorts/innerwear) and
+# cosmetics/perfume so that any common Indian retail bill type is covered and
+# the model does not produce confused/garbage output on unfamiliar bills.
+# The 9 types now cover almost every common Indian retail bill category.
 BUSINESS_TYPES = [
     ("general_retail", 0.18),
     ("grocery", 0.16),
@@ -122,7 +120,7 @@ BUSINESS_TYPE_CONFIG = {
 RESTAURANT_STAFF_NAMES = [
     "Ramesh", "Suresh", "Anita", "Priya", "Vikram", "Sunil", "Rahul",
     "Manoj", "Deepak", "Pooja", "Amit", "Sanjay", "Kavita", "Rajesh",
-    # Phase 13 follow-up: user shared 3 more real restaurant bills (Donne
+    # Phase 13 follow-up: 3 more real restaurant bills were tested (Donne
     # Biryani Palace, Mandi King Arabian Restaurant, Theory Cafe) - all on
     # the same common Indian POS template as the original Dhaba Punjabi
     # bill. Real "Cashier:" values there are often generic POS login names,
@@ -145,8 +143,8 @@ NEW_LABELS = [
     "I-SUB_TOTAL.SGST_PRICE",
 ]
 
-# Windows system fonts (isi machine pe chalega) - fallback chain agar
-# koi missing ho. Regular + Bold dono chahiye (header bold hota hai).
+# Windows system fonts (this generator runs on Windows), with a fallback chain
+# in case one is missing. Both Regular and Bold are needed (the header is bold).
 FONT_CANDIDATES_REGULAR = [
     r"C:\Windows\Fonts\arial.ttf",
     r"C:\Windows\Fonts\calibri.ttf",
@@ -164,15 +162,15 @@ def _load_font(candidates, size):
         if Path(path).exists():
             return ImageFont.truetype(path, size)
     raise FileNotFoundError(
-        f"Koi font nahi mila in me se: {candidates}. "
-        "Ek .ttf font ka path FONT_CANDIDATES me add karo."
+        f"None of these fonts were found: {candidates}. "
+        "Add a .ttf font path to FONT_CANDIDATES."
     )
 
 
 def draw_words(draw, x, y, text, font, fill=(20, 20, 20)):
     """
-    `text` ko word-by-word draw karta hai (taaki har word ka apna EXACT
-    bbox mile) aur [(word, (x0,y0,x1,y1)), ...] return karta hai.
+    Draws `text` word by word (so every word gets its own EXACT bbox) and
+    returns [(word, (x0,y0,x1,y1)), ...].
     """
     out = []
     cur_x = x
@@ -189,10 +187,10 @@ def draw_words(draw, x, y, text, font, fill=(20, 20, 20)):
 
 def draw_words_right_aligned(draw, right_x, y, text, font, fill=(20, 20, 20)):
     """
-    Numeric columns (Qty/Rate/Amt) real invoices me RIGHT-aligned hote
-    hain - aur ye fixed-width overlap bug bhi fix karta hai (agar amount
-    "25000.00" jaisa lamba ho toh left-aligned fixed-x se agle column me
-    ghus jaata, right-align me hamesha right_x pe hi end hoga).
+    Numeric columns (Qty/Rate/Amt) are RIGHT-aligned on real invoices. This
+    also fixes the fixed-width overlap bug: a long amount such as "25000.00"
+    drawn left-aligned at a fixed x spilled into the next column, whereas
+    right-aligned text always ends at right_x.
     """
     total_w = draw.textlength(text, font=font)
     return draw_words(draw, right_x - total_w, y, text, font, fill=fill)
@@ -210,13 +208,13 @@ def tag_words(words_with_boxes, field_label):
 
 def render_invoice(rng):
     """
-    Ek randomized synthetic invoice banata hai. Har baar layout ke
-    parameters (width, table borders, HSN column, title text) random
-    choose hote hain - taaki 4-5 hardcoded templates ke bajaye zyada
-    visual diversity mile, kam code me.
+    Builds one randomized synthetic invoice. Layout parameters (width,
+    table borders, HSN column, title text) are chosen randomly each time,
+    giving more visual diversity than 4-5 hardcoded templates with less
+    code.
     """
     width = rng.choice([650, 750, 850])
-    show_hsn = rng.random() < 0.8   # 80% invoices me HSN column, 20% me nahi (real-world variation)
+    show_hsn = rng.random() < 0.8   # HSN column on 80% of invoices, absent on 20% (real-world variation)
     has_border = rng.random() < 0.5
 
     # 7-way weighted business type - see module docstring / BUSINESS_TYPES.
@@ -342,10 +340,11 @@ def render_invoice(rng):
     y += 8
 
     # --- Item table header ---
-    # Numeric columns RIGHT edge se define hote hain (right-aligned).
-    # Gaps actual max text width (measured via draw.textlength, guess nahi)
-    # + padding se calculate kiye - taaki "25000.00" jaisa lamba rate ya
-    # "100000.00" jaisa amount kabhi agle column me na ghuse.
+    # Numeric columns are defined by their RIGHT edge (right-aligned).
+    # Gaps are computed from the actual max text width (measured with
+    # draw.textlength, not guessed) plus padding, so a long rate such as
+    # "25000.00" or an amount such as "100000.00" never spills into the
+    # next column.
     amt_right = width - 20
     rate_right = amt_right - 135  # Amt max ~90px ("Rs.100000.00") + padding
     qty_right = rate_right - 125  # Rate max ~85px ("Rs.25000.00") + padding
@@ -427,7 +426,7 @@ def render_invoice(rng):
     for w in fw:
         all_words.append(w[0]); all_bboxes.append(w[1]); all_tags.append("O")
 
-    # canvas thoda crop/pad taaki actual content ke hisaab se ho (height overestimate tha)
+    # crop/pad the canvas to the actual content (the height was an overestimate)
     final_h = min(height, y + 40)
     img = img.crop((0, 0, width, final_h))
 
@@ -453,12 +452,12 @@ def generate_dataset(n, seed, out_dir):
 
 
 if __name__ == "__main__":
-    print("Test: 1 sample invoice generate kar rahe hain...")
+    print("Test: generating 1 sample invoice...")
     rng = random.Random(42)
     img, words, bboxes, tags = render_invoice(rng)
     print(f"Image size: {img.size}")
     print(f"Total words: {len(words)}")
-    print("\nPehle 15 words + tags:")
+    print("\nFirst 15 words + tags:")
     for w, t in zip(words[:15], tags[:15]):
         print(f"  {w!r:25s} {t}")
     print("\nField-tagged words (non-O):")

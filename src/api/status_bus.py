@@ -1,11 +1,11 @@
 """
-Redis pub/sub bridge - Celery worker (alag process) jab kisi job ka status
-badalta hai, ek Redis channel pe publish karta hai. FastAPI process me
-websocket handler usi channel ko subscribe karke connected clients ko forward
-karta hai. Ye standard pattern hai background-worker -> websocket bridge ke
-liye jab worker aur web server alag processes (kabhi kabhi alag machines) pe
-ho sakte hain - dono sirf Redis ke through baat karte hain, ek dusre ko
-directly import/call nahi karte.
+Redis pub/sub bridge -- when the Celery worker (a separate process) changes a
+job's status, it publishes to a Redis channel. The websocket handler in the
+FastAPI process subscribes to that channel and forwards updates to connected
+clients. This is the standard background-worker -> websocket bridge when the
+worker and web server run as separate processes (sometimes on separate
+machines): they communicate only through Redis and never import or call each
+other directly.
 """
 import json
 from typing import Optional

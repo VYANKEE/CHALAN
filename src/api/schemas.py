@@ -1,6 +1,6 @@
-"""Pydantic request/response schemas - API contract, DB model se jaanbujh kar
-alag rakha hai taaki internal DB shape aur external API shape independently
-badal sakein."""
+"""Pydantic request/response schemas -- the API contract, deliberately kept
+separate from the DB model so the internal DB shape and the external API
+shape can change independently."""
 from datetime import datetime
 from typing import Any, Optional
 

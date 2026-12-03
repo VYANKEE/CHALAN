@@ -1,10 +1,10 @@
 """
-FastAPI app entrypoint. /health aur /metrics (Prometheus text format, basic
-request counter) + upload/jobs/sample-data routers mount karta hai. CORS
-open rakha hai (portfolio demo - frontend alag origin/port se chalega, Vite
-dev server 5173 waghera).
+FastAPI app entrypoint. Mounts /health and /metrics (Prometheus text format,
+basic request counter) plus the upload/jobs/sample-data routers. CORS is open
+(portfolio demo -- the frontend runs on a different origin/port, e.g. the
+Vite dev server on 5173).
 
-Run: uvicorn src.api.main:app --reload   (project root se)
+Run: uvicorn src.api.main:app --reload   (from the project root)
 """
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,8 +55,8 @@ def health():
 
 @app.get("/metrics")
 def metrics():
-    # Prometheus text format, ek basic counter - Phase 11 me chahiye to
-    # prometheus-client library se replace/expand kiya ja sakta hai.
+    # Prometheus text format with one basic counter; can be replaced or
+    # extended with the prometheus-client library if needed.
     return (
         "# HELP http_requests_total Total HTTP requests\n"
         "# TYPE http_requests_total counter\n"

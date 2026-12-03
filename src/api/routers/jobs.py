@@ -73,13 +73,13 @@ def review_field(job_id: str, body: ReviewIn, db: Session = Depends(get_db)):
 @router.websocket("/ws/jobs")
 async def ws_jobs(websocket: WebSocket):
     """
-    Client connect karte hi status updates milte rehte hain jab bhi koi job
-    ka status badalta hai (Celery worker -> Redis pub/sub -> yahan -> client).
-    pubsub.get_message() blocking hai, isliye asyncio.to_thread me chalate
-    hain taaki event loop block na ho. Simple/portfolio-scope implementation
-    hai - production hardening (ping/pong keepalive, explicit concurrent
-    receive-task for disconnect detection) jaanbujh kar skip kiya hai
-    (non-negotiables: no over-engineering).
+    Once a client connects, it keeps receiving status updates whenever a
+    job's status changes (Celery worker -> Redis pub/sub -> here -> client).
+    pubsub.get_message() is blocking, so it runs in asyncio.to_thread to keep
+    the event loop free. This is a deliberately simple, portfolio-scope
+    implementation: production hardening (ping/pong keepalive, a separate
+    concurrent receive task for disconnect detection) is intentionally
+    skipped to avoid over-engineering.
     """
     await websocket.accept()
     pubsub = get_pubsub()

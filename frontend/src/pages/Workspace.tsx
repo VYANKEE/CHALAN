@@ -42,7 +42,7 @@ export function Workspace() {
     patchJob(jobId, updatedJob);
   }
 
-  // Results apne aap samne aana chahiye - once a job auto-expands (fresh
+  // Results should come into view on their own - once a job auto-expands (fresh
   // upload finishing, or a review update), bring it into view without
   // making the person hunt for it in the list.
   useEffect(() => {

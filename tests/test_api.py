@@ -102,13 +102,13 @@ def test_sample_data_404_when_empty(client):
 
 
 def test_status_bus_pubsub_roundtrip():
-    """Redis pub/sub bridge (status_bus.py) ko directly test karte hain -
-    ye websocket ke andar jo mechanism use hota hai, usko websocket HTTP
-    layer ki timing-sensitivity ke bina verify karta hai."""
+    """Tests the Redis pub/sub bridge (status_bus.py) directly -- verifies
+    the mechanism used inside the websocket without the timing sensitivity
+    of the websocket HTTP layer."""
     from src.api.status_bus import get_pubsub, publish_status
 
     pubsub = get_pubsub()
-    pubsub.get_message(timeout=1.0)  # subscribe confirmation drain karo
+    pubsub.get_message(timeout=1.0)  # drain the subscribe confirmation
 
     publish_status("job123", "done", result={"ok": True})
 
@@ -127,4 +127,4 @@ def test_status_bus_pubsub_roundtrip():
 
 def test_websocket_connects(client):
     with client.websocket_connect("/ws/jobs"):
-        pass  # connect + clean disconnect, koi immediate error nahi aana chahiye
+        pass  # connect + clean disconnect, with no immediate error

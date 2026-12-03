@@ -36,21 +36,21 @@ Drop one receipt or a whole batch in at once. Each document gets its own live pr
 
 ## Results
 
-Every number below is from a real run on a held-out set; methodology and full per-field breakdowns are in [`claude/results-log.md`](claude/results-log.md) — nothing here is backfilled or estimated.
+Every number below is from a real run on a held-out set, produced by the evaluation scripts in this repo ([`src/models/train_lora.py`](src/models/train_lora.py), [`scripts/eval_combined_model.py`](scripts/eval_combined_model.py), [`src/evaluation/calibrate.py`](src/evaluation/calibrate.py), [`src/models/export_quantize.py`](src/models/export_quantize.py)) — nothing here is backfilled or estimated.
 
 ### Extraction accuracy, baseline → fine-tuned
 
 | Stage | Exact match | ANLS |
 |---|---|---|
 | OCR + regex rules (Baseline A) | 2.0% | 2.5% |
-| Pretrained LayoutLMv3, zero-shot (Baseline B) | 42.6% | 44.1% |
+| Off-the-shelf LayoutLMv3 CORD checkpoint, no training here (Baseline B) | 42.6% | 44.1% |
 | **Fine-tuned LoRA, CORD only** | 86.8% | 88.1% |
 | **+ synthetic Indian invoices, CORD-only fields (no forgetting)** | 89.5% | 90.4% |
 | **+ synthetic Indian invoices, new field types in isolation** | 100%* | 100%* |
 
 \* Expected on clean, machine-rendered synthetic data — not a claim of real-world readiness. The real finding: the model learned 7 field types it had never seen (vendor, GSTIN, invoice no., date, HSN, CGST, SGST) purely from synthetic supervision, with zero regression on the fields it already knew.
 
-The jump from 2% to 42.6% is OCR+rules being genuinely bad on noisy real photos (diagnosed, not assumed — see results log). The jump from 42.6% to 86.8% is task-specific fine-tuning on the real train split outperforming an imported zero-shot checkpoint, evaluated under the same strict positional-exact-match methodology both times (stricter than the standard NER seqeval metric, so these numbers are not directly comparable to published LayoutLMv3/CORD leaderboard scores).
+The jump from 2% to 42.6% is OCR+rules being genuinely bad on noisy real photos (diagnosed, not assumed — see [`src/models/diagnose_baseline.py`](src/models/diagnose_baseline.py)). The jump from 42.6% to 86.8% is task-specific fine-tuning on the real train split outperforming an off-the-shelf community checkpoint ([`nielsr/layoutlmv3-finetuned-cord`](https://huggingface.co/nielsr/layoutlmv3-finetuned-cord)), evaluated under the same strict positional-exact-match methodology both times (stricter than the standard NER seqeval metric, so these numbers are not directly comparable to published LayoutLMv3/CORD leaderboard scores).
 
 ### Calibration & straight-through processing (STP)
 
@@ -85,7 +85,7 @@ Every number above is on held-out CORD/synthetic data. The project was also test
 
 The one field that stayed unreliable on real bills: **vendor name**. A real bill triggered a confidently-wrong extraction early on (a POS receipt's "Cashier: biller" line was mistaken for the vendor, at 97.5% confidence) — diagnosed to a specific training-data gap, fixed, and verified: that exact bug is gone. But real-bill testing surfaced that vendor extraction has more than one failure mode (truncation, missing spans, OCR noise on badly-printed receipts) that a handful of synthetic training examples can't fully cover without a real labeled dataset, which was out of scope to collect for this project. It's documented here rather than hidden, and the system is explicit about it: vendor name on a real photo is never auto-approved with unjustified confidence — it's flagged for review, which is the correct, safe behavior even with the field itself unsolved.
 
-Full diagnosis, every fix, and the complete before/after real-bill results are in [`claude/results-log.md`](claude/results-log.md).
+The real-bill re-test is reproducible with [`scripts/retest_real_bills.py`](scripts/retest_real_bills.py) on the photos in `data/real_test_samples/`.
 
 ## Known gaps (not silently dropped)
 
@@ -122,8 +122,6 @@ Try it with the sample invoices in `data/demo_samples/` (synthetic, safe to shar
 python src/models/train_lora.py --data combined --epochs 20   # needs a CUDA GPU, ~90 min on an RTX 4050
 python scripts/eval_combined_model.py                          # field-level eval on the held-out dev set
 ```
-
-See `claude/project-plan.md` for the full phase-by-phase build log and every design decision's reasoning.
 
 ## Tech stack
 

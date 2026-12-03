@@ -6,9 +6,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Backend (Phase 8) chalta hai localhost:8000 pe, frontend dev server
-    // alag port pe (5173 default) - proxy taaki fetch("/api/...") CORS ke
-    // bina localhost:8000 pe forward ho jaaye dev me.
+    // The backend runs on localhost:8000 and the frontend dev server on a
+    // different port (5173 by default); the proxy forwards fetch("/api/...")
+    // to localhost:8000 in dev without CORS.
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

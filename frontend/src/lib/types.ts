@@ -1,6 +1,5 @@
-// Backend (src/api/schemas.py, src/api/models.py) ke saath exactly match
-// karta hai - JobStatus enum values wahi hain jo Python JobStatus.*.value
-// deta hai.
+// Matches the backend exactly (src/api/schemas.py, src/api/models.py) -- the
+// JobStatus enum values are the same as Python's JobStatus.*.value.
 
 export type JobStatus = "queued" | "processing" | "done" | "failed";
 
@@ -48,7 +47,7 @@ export interface UploadResponse {
   jobs: Job[];
 }
 
-// Phase 6 (results-log.md "Calibration / STP analysis") ka 90% threshold -
-// isi ko UI me bhi review-vs-auto-approve line ke liye use karte hain, taaki
-// demo ka number backend ke measured result se match kare, banaya hua na ho.
+// The 90% threshold from the calibration / STP analysis -- the UI uses it as
+// the review-vs-auto-approve line, so the demo matches the backend's measured
+// result instead of an invented number.
 export const STP_CONFIDENCE_THRESHOLD = 0.9;

@@ -1,40 +1,35 @@
 """
-Phase 6 - Confidence calibration + STP threshold analysis.
+Confidence calibration + STP threshold analysis.
 
-KYA: Model jo confidence deta hai (softmax max-prob) raw/overconfident hota
-hai - agar wo bolta hai "95% sure" toh reality me sirf ~80% baar sahi hota
-hai (common neural-net behavior). Agar hum directly is raw confidence pe
-STP (straight-through processing, auto-approve) ka decision lete hain, toh
-galat predictions bhi confidently auto-approve ho jaayengi.
+WHAT: the model's raw confidence (softmax max-prob) tends to be overconfident
+-- "95% sure" may be right only ~80% of the time (common neural-net
+behaviour). Making straight-through-processing (STP, auto-approve) decisions
+directly on raw confidence would auto-approve wrong predictions too.
 
-KYUN TEMPERATURE SCALING: ek single scalar T seekhte hain (dev set pe, NLL
-minimize karke via grid search) jisse saare logits ko divide karte hain
-before softmax. Ye MONOTONIC hai (predictions/ranking nahi badalta, sirf
-confidence "sharpen"/"soften" hoti hai) - Guo et al. 2017 ka simplest,
-sabse widely-used post-hoc calibration method, aur over-engineering nahi
-hai (isotonic regression jaisa complex nonparametric method yahan zaroorat
-se zyada hota, itne chhote dev set - 100+25 examples - ke saath).
+WHY TEMPERATURE SCALING: learns a single scalar T (on the dev set, minimizing
+NLL via grid search) that divides all logits before softmax. It is MONOTONIC
+(it does not change predictions or ranking, it only sharpens or softens
+confidence). It is the simplest and most widely used post-hoc calibration
+method (Guo et al., 2017); a nonparametric method such as isotonic
+regression would be overkill for a dev set this small (100 + 25 examples).
 
-METHODOLOGY (leakage-free, important):
-- T dev set (CORD dev + synthetic dev, combined) ke token-level logits pe
-  fit hota hai.
-- ECE / reliability diagram / STP table TEST SET pe report hote hain - test
-  set ab tak kabhi bhi (training ya checkpoint-selection me) touch nahi hua
-  hai, isliye genuinely held-out hai - final calibration claim ke liye
-  sabse honest yardstick.
+METHODOLOGY (leakage-free):
+- T is fitted on token-level logits from the dev set (CORD dev + synthetic
+  dev, combined).
+- ECE, the reliability diagram and the STP table are reported on the TEST
+  SET, which was never touched during training or checkpoint selection, so
+  it is genuinely held out -- the most honest yardstick for the final
+  calibration claim.
 
-FIELD-LEVEL CONFIDENCE (STP table ke liye): ek field (jaise
-TOTAL.TOTAL_PRICE) me multiple tokens ho sakte hain. MIN confidence lete
-hain us field ke saare tokens me se (weakest-link) - agar kisi bhi token pe
-model unsure hai, poora field "risky" maana jaata hai STP ke liye. Production
-me conservative/safe choice hai (average lene se over-optimistic auto-
-approvals badh sakte).
+FIELD-LEVEL CONFIDENCE (for the STP table): a field (e.g. TOTAL.TOTAL_PRICE)
+can span several tokens. The MIN confidence across the field's tokens is used
+(weakest link): if the model is unsure about any token, the whole field is
+treated as risky for STP. This is the conservative choice for production
+(averaging could inflate over-optimistic auto-approvals).
 
-MARKET NEED: "kitna % invoices bina human touch ke safely process ho sakte
-hain, kis measured error-rate pe" - yahi cost-threshold framing invoice-
-automation companies (Rossum/Nanonets/Hyperscience) ka core business metric
-hai, aur project ke Problem statement ka "honest per-field confidence score"
-wala hissa yahi implement karta hai.
+The output answers "what share of fields can be processed with no human
+touch, at what measured error rate" -- the "honest per-field confidence
+score" part of the project's problem statement.
 """
 import sys
 
@@ -58,7 +53,7 @@ OUT_DIR = "docs"
 
 
 def load_model(device):
-    print(f"Base model + adapter load ho raha hai ({ADAPTER_DIR})...")
+    print(f"Loading base model + adapter ({ADAPTER_DIR})...")
     base = AutoModelForTokenClassification.from_pretrained(
         MODEL_NAME, num_labels=len(LABELS), id2label=ID2LABEL, label2id=LABEL2ID,
     )
@@ -70,14 +65,14 @@ def load_model(device):
 
 def collect_token_logits(model, device, split):
     """
-    Har example ke liye model chalao, aur sirf VALID token positions
-    (word_labels wale, jo -100 nahi hain - matlab har word ka pehla
-    sub-token, padding/continuation tokens exclude) ke logits + true
-    label + us word ka text + example id record karo.
+    Runs the model on every example and records, for VALID token positions
+    only (those with word_labels other than -100, i.e. the first sub-token of
+    each word, excluding padding/continuation tokens), the logits, true
+    label, word text and example id.
 
-    Ye ek baar chalane se DONO kaam ho jaate hain - token-level ECE/
-    reliability (calibration) AUR field-level STP table (decode karke) -
-    isliye poora record store karte hain, sirf max-prob nahi.
+    One pass serves BOTH purposes -- token-level ECE/reliability
+    (calibration) AND the field-level STP table (after decoding) -- which is
+    why the full record is stored, not just the max-prob.
     """
     model.eval()
     examples = load_cord_split(split) + load_synthetic_split(split)
@@ -144,10 +139,10 @@ def nll_at_temperature(records, T):
 
 
 def fit_temperature(records):
-    """Grid search T in [0.5, 5.0] step 0.05 - NLL minimize karta hai dev
-    set pe. Grid search isliye (LBFGS jaisa optimizer nahi) kyunki simple,
-    predictable, aur is scale (~15-20k tokens) pe fast hai - koi convergence
-    quirk ka risk nahi."""
+    """Grid search over T in [0.5, 5.0] in steps of 0.05, minimizing NLL on
+    the dev set. Grid search (rather than an optimizer like LBFGS) because it
+    is simple, predictable and fast at this scale (~15-20k tokens), with no
+    risk of convergence quirks."""
     grid = np.arange(0.5, 5.01, 0.05)
     best_T, best_nll = 1.0, float("inf")
     for T in grid:
@@ -159,8 +154,8 @@ def fit_temperature(records):
 
 
 def compute_ece(records, T, n_bins=15):
-    """Expected Calibration Error: confidence ko n_bins equal-width bins me
-    daalo, har bin ke andar |accuracy - mean_confidence| ka weighted average."""
+    """Expected Calibration Error: put confidences into n_bins equal-width
+    bins and take the weighted average of |accuracy - mean_confidence| per bin."""
     confidences, corrects = [], []
     for r in records:
         probs = softmax(r["logits"] / T)
@@ -198,7 +193,7 @@ def plot_reliability(bin_stats_before, bin_stats_after, out_path):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
-        print("matplotlib nahi mila - reliability diagram skip (pip install matplotlib se fix ho jaayega, table upar text me hai).")
+        print("matplotlib not found - skipping reliability diagram (pip install matplotlib to enable; the table above is in text).")
         return
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 5))
@@ -227,8 +222,8 @@ def plot_reliability(bin_stats_before, bin_stats_after, out_path):
 
 
 def decode_fields_with_confidence(words, tags, confidences):
-    """bio_tags_to_fields() jaisa hi BIO-decode logic, bas har field ke saath
-    us field ke tokens ka MIN confidence bhi track karta hai."""
+    """Same BIO-decode logic as bio_tags_to_fields(), but also tracks the MIN
+    confidence of each field's tokens."""
     from collections import defaultdict
     fields = defaultdict(list)
     current_field, current_words, current_confs = None, [], []
@@ -257,10 +252,10 @@ def decode_fields_with_confidence(words, tags, confidences):
 
 def stp_threshold_table(model, device, T, split="test"):
     """
-    TEST set pe: har field-instance ke liye predicted value + confidence
-    (post-temperature) + true value nikaalo, phir alag-alag thresholds pe
-    "STP% (kitne % auto-approve honge)" aur "error rate un auto-approved
-    me se" compute karo.
+    On the TEST set: get the predicted value, confidence (post-temperature)
+    and true value for every field instance, then compute at several
+    thresholds the STP% (share auto-approved) and the error rate among those
+    auto-approved fields.
     """
     from metrics import bio_tags_to_fields
 
@@ -330,7 +325,7 @@ def main():
 
     model = load_model(device)
 
-    print("\nDev set (CORD dev + synthetic dev) ke token logits collect kar rahe hain (temperature fit ke liye)...")
+    print("\nCollecting token logits on the dev set (CORD dev + synthetic dev) for temperature fitting...")
     dev_records, _ = collect_token_logits(model, device, "dev")
     print(f"  {len(dev_records)} valid token positions collected.")
 
@@ -339,7 +334,7 @@ def main():
     nll_before = nll_at_temperature(dev_records, 1.0)
     print(f"  (dev NLL at T=1.0/uncalibrated = {nll_before:.4f} -> lower NLL after calibration = {'better' if best_nll < nll_before else 'WARNING: not better, check'})")
 
-    print("\nTest set (CORD test + synthetic test, genuinely held-out) ke token logits collect kar rahe hain (final ECE/reliability report ke liye)...")
+    print("\nCollecting token logits on the test set (CORD test + synthetic test, genuinely held-out) for the final ECE/reliability report...")
     test_records, _ = collect_token_logits(model, device, "test")
     print(f"  {len(test_records)} valid token positions collected.")
 

@@ -1,7 +1,7 @@
 """
-SQLAlchemy engine + session setup. SQLite (quick local checks/CI) aur
-Postgres (real dev/prod) dono DATABASE_URL se drive hote hain - baaki code
-identical rehta hai, bas connection string badalta hai.
+SQLAlchemy engine + session setup. Both SQLite (quick local checks/CI) and
+Postgres (real dev/prod) are driven by DATABASE_URL -- the rest of the code
+is identical, only the connection string changes.
 """
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker

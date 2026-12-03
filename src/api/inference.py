@@ -1,29 +1,24 @@
 """
-Model inference wrapper - single place jahan se actual field-extraction
-prediction hoti hai. Backend `settings.inference_backend` se choose hota hai:
+Model inference wrapper -- the single place where field-extraction
+predictions happen. The backend is chosen by `settings.inference_backend`:
   - pytorch_gpu / pytorch_cpu: models/lora_combined_v1 (LoRA adapter),
-    direct PyTorch inference (Phase 4-6 ka wahi model).
-  - onnx_int8: Phase 7 ka quantized model - halka, CPU-only deployment ke
-    liye.
-  - dummy: koi model load nahi karta, fixed fake result deta hai - isse
-    tests/CI GPU ya model checkpoint ke bina bhi chal sakte hain.
+    direct PyTorch inference (the same model used in training/evaluation).
+  - onnx_int8: the quantized model -- lightweight, for CPU-only deployment.
+  - dummy: loads no model and returns a fixed fake result, so tests/CI can
+    run without a GPU or model checkpoint.
 
-KYUN ek hi jagah se: kal koi naya backend add karna ho (batched GPU serving,
-ya koi aur), sirf yahan badlega - Celery task ya API routes ko pata hi nahi
-chalega.
+WHY one place: adding a new backend later (batched GPU serving, etc.) only
+changes this file; the Celery task and API routes are unaffected.
 
-OCR NOTE (important): CORD/synthetic training-eval data me words+boxes
-GROUND TRUTH hote hain (pehle se diye gaye). Ek real uploaded photo ke paas
-ye nahi hota - use nikaalne ke liye OCR chahiye. Isliye yahan pytesseract
-(Baseline A, Phase 2 wala hi tool) se words + bounding boxes nikaalte hain.
-Honest caveat, results-log.md ke Baseline A section me already documented:
-Tesseract ka raw text-extraction quality CORD ke low-res/photographed
-receipts pe kamzor nikla tha (2% end-to-end via regex baseline) - saaf
-machine-rendered images (jaise humari Phase 5 synthetic invoices) pe OCR
-kaafi better perform karega. Ye ek real, acknowledged limitation hai jo is
-demo ke saath honestly document hogi (Phase 12 README/limitations section),
-"fix" karne ki koshish nahi (naya OCR engine banana over-engineering hoga -
-non-negotiables dekho).
+OCR NOTE: in the CORD/synthetic training and eval data, words + boxes are
+GROUND TRUTH (provided up front). A real uploaded photo has neither, so OCR
+is needed to get them; pytesseract (the same tool as Baseline A) extracts
+words + bounding boxes here. Honest caveat, documented with Baseline A:
+Tesseract's raw text extraction was weak on CORD's low-res photographed
+receipts (2% end-to-end via the regex baseline), while OCR performs much
+better on clean machine-rendered images such as the synthetic invoices. This
+is a real, acknowledged limitation documented in the README; building a new
+OCR engine would be over-engineering.
 """
 import os
 import sys
@@ -35,19 +30,19 @@ from src.api.config import settings
 sys.path.insert(0, "src/data")
 sys.path.insert(0, "src/models")
 
-# Windows ka default Tesseract install path (installer PATH me add nahi
-# karta agar box uncheck ho) - auto-detect fallback ke liye.
+# Default Windows Tesseract install path (the installer does not add it to
+# PATH if that box is unchecked) -- used as an auto-detect fallback.
 _WINDOWS_DEFAULT_TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 _tesseract_configured = False
 
 
 def _configure_tesseract_cmd():
-    """Ek baar chalta hai (process lifetime me). settings.tesseract_cmd agar
-    set hai to wahi use karo (explicit override, sabse zyada priority). Nahi
-    to PATH me "tesseract" already dhoondh sakte ho to kuch mat chhedo. Agar
-    PATH me nahi mila aur Windows ka standard install path disk pe exist
-    karta hai, wahi use kar lo - taaki installer ne PATH me add na kiya ho
-    (ya terminal restart na hui ho) tab bhi kaam chale."""
+    """Runs once per process. If settings.tesseract_cmd is set, use it
+    (explicit override, highest priority). Otherwise, if "tesseract" is
+    already found on PATH, leave it alone. If it is not on PATH but the
+    standard Windows install path exists on disk, use that -- so it still
+    works when the installer did not add it to PATH (or the terminal was not
+    restarted)."""
     global _tesseract_configured
     if _tesseract_configured:
         return
@@ -62,7 +57,7 @@ def _configure_tesseract_cmd():
         return
 
     if shutil.which(pytesseract.pytesseract.tesseract_cmd):
-        return  # PATH me already mil gaya, kuch karne ki zaroorat nahi
+        return  # already found on PATH, nothing to do
 
     if os.name == "nt" and os.path.isfile(_WINDOWS_DEFAULT_TESSERACT):
         pytesseract.pytesseract.tesseract_cmd = _WINDOWS_DEFAULT_TESSERACT
@@ -94,8 +89,8 @@ def _ocr_words_and_boxes(image_path: str):
         if not text:
             continue
         x, y, bw, bh = data["left"][i], data["top"][i], data["width"][i], data["height"][i]
-        # LayoutLM 0-1000 normalized scale (load_cord.py/load_synthetic.py ka
-        # wahi convention - training data isi scale pe tha).
+        # LayoutLM 0-1000 normalized scale (same convention as
+        # load_cord.py/load_synthetic.py -- the training data used this scale).
         box = [
             int(1000 * x / w), int(1000 * y / h),
             int(1000 * (x + bw) / w), int(1000 * (y + bh) / h),
@@ -137,8 +132,8 @@ def _load_onnx_session():
 
 
 def _decode_fields_with_confidence(words, tags, confidences):
-    """calibrate.py (Phase 6) ka wahi BIO-decode logic - MIN confidence per
-    field span (weakest-link, conservative choice for STP)."""
+    """Same BIO-decode logic as calibrate.py -- MIN confidence per field
+    span (weakest link, the conservative choice for STP)."""
     fields = {}
     current_field, current_words, current_confs = None, [], []
 

@@ -1,7 +1,7 @@
 """
-Celery task - actual model inference yahan chalta hai, upload endpoint se
-alag process me (background). Job status DB me update hota hai + Redis
-pub/sub pe broadcast hota hai (websocket clients ke liye).
+Celery task -- the actual model inference runs here, in a background process
+separate from the upload endpoint. The job status is updated in the DB and
+broadcast over Redis pub/sub (for websocket clients).
 """
 from src.api.celery_app import celery_app
 from src.api.database import SessionLocal
@@ -11,7 +11,7 @@ from src.api.status_bus import publish_status
 
 @celery_app.task(name="process_invoice")
 def process_invoice(job_id: str):
-    from src.api.inference import predict  # lazy import - model load sirf worker process me ho, API process me nahi
+    from src.api.inference import predict  # lazy import - load the model only in the worker process, not the API process
 
     db = SessionLocal()
     try:

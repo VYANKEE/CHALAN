@@ -1,13 +1,13 @@
 """
-CORD dataset download - Attempt 2.
+CORD dataset download (second approach).
 
-KYA BADLA: Azure blob link (jo script ke comments me tha) ab band ho chuka hai
-("Public access is not permitted on this storage account" - Microsoft ne shayad
-public access hata diya). To ab hum seedha Google Drive se download karenge,
-lekin sahi tareeke se - session cookies handle karke, taaki Drive ka
-"virus scan warning" page bypass ho jaye (jo pehli baar humein todla tha).
+WHAT CHANGED: the Azure blob link from the original script's comments no
+longer works ("Public access is not permitted on this storage account" --
+Microsoft appears to have removed public access). The data is now downloaded
+from Google Drive instead, handling session cookies so Drive's "virus scan
+warning" page is bypassed (which broke the first attempt).
 
-Ye standard tareeka hai bade Google Drive files scripted download karne ka.
+This is the standard way to script downloads of large Google Drive files.
 """
 import os
 import zipfile
@@ -26,7 +26,7 @@ def get_confirm_token(response):
     for key, value in response.cookies.items():
         if key.startswith("download_warning"):
             return value
-    # naye Drive versions kabhi kabhi HTML body me token dete hain, cookie me nahi
+    # newer Drive versions sometimes put the token in the HTML body, not a cookie
     if "download_warning" in response.text[:5000]:
         import re
         match = re.search(r"confirm=([0-9A-Za-z_]+)", response.text)
@@ -59,10 +59,10 @@ def download_from_drive(file_id, dest_path):
                     print(f"\r{os.path.basename(dest_path)}: {downloaded / 1e6:.1f} MB", end="", flush=True)
     print()
 
-    # sanity check: agar file bahut chhoti hai (few KB), wo zip nahi, warning page hi hoga
+    # sanity check: a tiny file (a few KB) is the warning page, not the zip
     size_kb = os.path.getsize(dest_path) / 1024
     if size_kb < 50:
-        print(f"WARNING: {dest_path} sirf {size_kb:.1f} KB ka hai - ye asli zip nahi lagta, warning page ho sakta hai")
+        print(f"WARNING: {dest_path} is only {size_kb:.1f} KB - this does not look like the real zip, it may be the warning page")
 
 
 def print_tree(path, prefix="", max_depth=3, depth=0):
@@ -95,6 +95,6 @@ for i, file_id in enumerate(FILE_IDS, start=1):
         print(f"=== Zip {i}: folder structure (top levels) ===")
         print_tree(extract_dir)
     except zipfile.BadZipFile:
-        print(f"XXX Zip {i} sahi se download nahi hui (BadZipFile) - ye warning page tha, asli zip nahi.")
+        print(f"XXX Zip {i} did not download correctly (BadZipFile) - got the warning page, not the real zip.")
 
 print("\nDone.")
