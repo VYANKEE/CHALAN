@@ -29,7 +29,7 @@ Drop one receipt or a whole batch in at once. Each document gets its own live pr
                     (polling fallback if the socket drops)
 ```
 
-- **Model:** `microsoft/layoutlmv3-base` (133M params) + LoRA (PEFT) — r=8, only 0.7% of parameters trainable, fits a 6GB laptop GPU with bf16 + gradient accumulation. Fine-tuned on CORD (receipts) plus a hand-rendered synthetic Indian-invoice set for the fields CORD doesn't have (vendor, GSTIN, invoice number, date, HSN, CGST/SGST).
+- **Model:** `microsoft/layoutlmv3-base` (~126M params) + LoRA (PEFT) — r=8, alpha=16 on the attention `query`/`value` projections; 943K of 126.9M parameters trainable (0.74%: 295K LoRA adapter weights + 648K for the new 75-label classification head), fits a 6GB laptop GPU with bf16 + gradient accumulation. Fine-tuned on CORD (receipts) plus a hand-rendered synthetic Indian-invoice set for the fields CORD doesn't have (vendor, GSTIN, invoice number, date, HSN, CGST/SGST).
 - **Confidence:** Guo et al. (2017) temperature scaling for calibration, plus a deterministic, non-ML "plausibility cap" that force-flags any price/count field whose extracted text doesn't match a strict numeric format — a safety net the model's own confidence can't always catch on out-of-distribution real photos.
 - **Backend:** FastAPI, Celery + Redis for async per-document jobs with live websocket status push, Postgres for job persistence, Tesseract for OCR on real uploads.
 - **Frontend:** React 19 + Vite + TypeScript + Tailwind CSS v4 — staged batch upload, parallel per-document progress, tiered review UI.
